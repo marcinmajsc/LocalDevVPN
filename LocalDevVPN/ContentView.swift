@@ -91,6 +91,22 @@ class TunnelManager: ObservableObject {
         return true
     }
 
+    private func onDemandRules() -> [NEOnDemandRule] {
+        if UserDefaults.standard.bool(forKey: "autoConnectOnDemand") {
+            let rule = NEOnDemandRuleConnect()
+            rule.interfaceTypeMatch = .wifi
+            return [rule]
+        }
+
+        let rule = NEOnDemandRuleEvaluateConnection()
+        rule.interfaceTypeMatch = .any
+        rule.connectionRules = [NEEvaluateConnectionRule(
+            matchDomains: [tunnelIfaceIP, tunnelPeerIP],
+            andAction: .connectIfNeeded
+        )]
+        return [rule]
+    }
+
     enum TunnelStatus {
         case disconnected
         case connecting
@@ -302,14 +318,7 @@ class TunnelManager: ObservableObject {
             ]
             manager.protocolConfiguration = proto
 
-            let onDemandRule = NEOnDemandRuleEvaluateConnection()
-            onDemandRule.interfaceTypeMatch = .any
-            onDemandRule.connectionRules = [NEEvaluateConnectionRule(
-                matchDomains: [self.tunnelIfaceIP, self.tunnelPeerIP],
-                andAction: .connectIfNeeded
-            )]
-
-            manager.onDemandRules = [onDemandRule]
+            manager.onDemandRules = self.onDemandRules()
             manager.isOnDemandEnabled = true
             manager.isEnabled = true
 
@@ -595,45 +604,70 @@ class TunnelManager: ObservableObject {
         VPNLogger.shared.log("LocalDevVPN tunnel stop initiated")
     }
 
-    func updateConfigAndRestart(shouldRestart: Bool) {
-        if isSimulator { return }
-        
-        guard let manager = vpnManager else { return }
-        
+    func updateConfigAndRestart(shouldRestart: Bool, completion: ((Error?) -> Void)? = nil) {
+        let finish: (Error?) -> Void = { error in
+            DispatchQueue.main.async {
+                completion?(error)
+            }
+        }
+
+        if isSimulator {
+            finish(NSError(
+                domain: "LocalDevVPN.Configuration",
+                code: 1,
+                userInfo: [NSLocalizedDescriptionKey: "VPN configuration updates are unavailable in Simulator."]
+            ))
+            return
+        }
+
+        guard let manager = vpnManager else {
+            finish(NSError(
+                domain: "LocalDevVPN.Configuration",
+                code: 2,
+                userInfo: [NSLocalizedDescriptionKey: "The VPN configuration is not available."]
+            ))
+            return
+        }
+
         manager.loadFromPreferences { [weak self] error in
             guard let self = self else { return }
             if let error = error {
                 VPNLogger.shared.log("Error loading preferences for update: \(error.localizedDescription)")
+                finish(error)
                 return
             }
 
-            guard self.persistTunnelAddresses(in: manager) else { return }
-            
-            let onDemandRule = NEOnDemandRuleEvaluateConnection()
-            onDemandRule.interfaceTypeMatch = .any
-            onDemandRule.connectionRules = [NEEvaluateConnectionRule(
-                matchDomains: [self.tunnelIfaceIP, self.tunnelPeerIP],
-                andAction: .connectIfNeeded
-            )]
-            manager.onDemandRules = [onDemandRule]
+            guard self.persistTunnelAddresses(in: manager) else {
+                finish(NSError(
+                    domain: "LocalDevVPN.Configuration",
+                    code: 3,
+                    userInfo: [NSLocalizedDescriptionKey: "The VPN configuration is invalid."]
+                ))
+                return
+            }
+
+            manager.onDemandRules = self.onDemandRules()
             manager.isOnDemandEnabled = true
             manager.isEnabled = true
-            
+
             manager.saveToPreferences { [weak self] error in
                 guard self != nil else { return }
                 if let error = error {
                     VPNLogger.shared.log("Error saving updated preferences: \(error.localizedDescription)")
+                    finish(error)
                     return
                 }
-                
+
                 VPNLogger.shared.log("LocalDevVPN configuration updated successfully in preferences")
-                
+
                 if shouldRestart {
                     VPNLogger.shared.log("Restarting LocalDevVPN tunnel to apply new configuration...")
                     self?.pendingStartAddresses = nil
                     UserDefaults.standard.set(true, forKey: "ShouldStartLocalDevVPNAfterDisconnect")
                     manager.connection.stopVPNTunnel()
                 }
+
+                finish(nil)
             }
         }
     }
@@ -1179,6 +1213,7 @@ enum SettingsAlert: Identifiable {
     case savePrompt
     case discardPrompt
     case fixErrors
+    case onDemandSaveFailed
     case networkWarning
     case restartApp
 
@@ -1192,6 +1227,7 @@ struct SettingsView: View {
     @AppStorage("TunnelPeerIP") private var savedPeerIP = TunnelConstants.defaultPeerIP
     @AppStorage("allowIntermediateAddresses") private var savedAllowIntermediate = TunnelConstants.defaultAllowIntermediateAddresses
     @AppStorage("autoConnect") private var autoConnect = false
+    @AppStorage("autoConnectOnDemand") private var autoConnectOnDemand = false
     @AppStorage("shownTunnelAlert") private var shownTunnelAlert = false
     @StateObject private var tunnelManager = TunnelManager.shared
     @AppStorage("hasNotCompletedSetup") private var hasNotCompletedSetup = true
@@ -1210,6 +1246,9 @@ struct SettingsView: View {
 
     // Alert State (Single active alert to prevent SwiftUI collisions)
     @State private var activeAlert: SettingsAlert? = nil
+    @State private var onDemandUpdateInProgress = false
+    @State private var revertingOnDemandSetting = false
+    @State private var onDemandUpdateError: String?
 
     private var isDirty: Bool {
         draftIfaceIP != savedIfaceIP ||
@@ -1232,8 +1271,30 @@ struct SettingsView: View {
     var body: some View {
         NBNavigationStack {
             List {
-                Section(header: Text("connection_settings")) {
+                Section(
+                    header: Text("connection_settings"),
+                    footer: Text("auto_connect_on_demand_desc")
+                ) {
                     Toggle("auto_connect_on_launch", isOn: $autoConnect)
+                    Toggle("auto_connect_on_demand", isOn: $autoConnectOnDemand)
+                        .disabled(onDemandUpdateInProgress)
+                        .onChange(of: autoConnectOnDemand) { newValue in
+                            if revertingOnDemandSetting {
+                                revertingOnDemandSetting = false
+                                return
+                            }
+
+                            onDemandUpdateInProgress = true
+                            tunnelManager.updateConfigAndRestart(shouldRestart: false) { error in
+                                onDemandUpdateInProgress = false
+                                if let error = error {
+                                    revertingOnDemandSetting = true
+                                    autoConnectOnDemand = !newValue
+                                    onDemandUpdateError = error.localizedDescription
+                                    activeAlert = .onDemandSaveFailed
+                                }
+                            }
+                        }
                     NavigationLink(destination: ConnectionLogView()) {
                         Label("connection_logs", systemImage: "doc.text")
                     }
@@ -1386,6 +1447,12 @@ struct SettingsView: View {
                     return Alert(
                         title: Text("Invalid Configuration"),
                         message: Text("Please resolve all configuration errors before saving."),
+                        dismissButton: .default(Text("OK"))
+                    )
+                case .onDemandSaveFailed:
+                    return Alert(
+                        title: Text("on_demand_save_failed"),
+                        message: Text("on_demand_save_failed_message") + Text("\n\(onDemandUpdateError ?? "")"),
                         dismissButton: .default(Text("OK"))
                     )
                 case .networkWarning:

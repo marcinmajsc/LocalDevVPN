@@ -18,6 +18,7 @@ Key Features:
   - Custom network configuration: set device IP, tunnel IP, and subnet mask
   - One-touch connection: quick connect/disconnect with clear status
   - Auto-connect: optionally start the tunnel when the app launches
+  - Wi-Fi On Demand: optionally let iOS start the VPN for system-wide network activity on Wi-Fi
   - Connection monitoring: track connection time and live status
   - Comprehensive logging: review detailed connection logs for troubleshooting
 

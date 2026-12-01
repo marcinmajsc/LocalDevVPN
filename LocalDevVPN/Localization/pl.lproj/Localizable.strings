@@ -57,6 +57,10 @@
 
 "connection_settings" = "Ustawienia połączenia";
 "auto_connect_on_launch" = "Automatyczne łączenie przy uruchomieniu";
+"auto_connect_on_demand" = "Połączenie na żądanie (Wi-Fi)";
+"auto_connect_on_demand_desc" = "Po włączeniu iOS może uruchomić tę sieć VPN podczas aktywności sieciowej przez Wi-Fi. Dotyczy to całego systemu, nie tylko SideStore.";
+"on_demand_save_failed" = "Nie można zapisać ustawień połączenia na żądanie";
+"on_demand_save_failed_message" = "iOS nie zapisał konfiguracji VPN:";
 "connection_logs" = "Logi połączenia";
 "network_configuration" = "Konfiguracja sieci";
 "device_ip" = "IP urządzenia";

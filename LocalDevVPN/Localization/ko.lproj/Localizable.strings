@@ -56,6 +56,10 @@
 
 "connection_settings" = "연결 설정";
 "auto_connect_on_launch" = "실행 시 자동 연결";
+"auto_connect_on_demand" = "주문형 연결(Wi-Fi)";
+"auto_connect_on_demand_desc" = "활성화하면 Wi-Fi 네트워크 활동 시 iOS가 이 VPN을 시작할 수 있습니다. SideStore뿐 아니라 시스템 전체에 적용됩니다.";
+"on_demand_save_failed" = "주문형 설정을 저장할 수 없습니다";
+"on_demand_save_failed_message" = "iOS에서 VPN 구성을 저장하지 않았습니다:";
 "connection_logs" = "연결 로그";
 "network_configuration" = "네트워크 구성";
 "device_ip" = "기기 IP";
