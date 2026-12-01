@@ -46,6 +46,10 @@
 
 "connection_settings" = "接続設定";
 "auto_connect_on_launch" = "起動時に自動接続";
+"auto_connect_on_demand" = "オンデマンド接続（Wi-Fi）";
+"auto_connect_on_demand_desc" = "有効にすると、Wi-Fiでネットワーク通信が発生した際にiOSがこのVPNを起動できます。SideStoreだけでなくシステム全体に適用されます。";
+"on_demand_save_failed" = "オンデマンド設定を保存できませんでした";
+"on_demand_save_failed_message" = "iOSがVPN構成を保存しませんでした：";
 "connection_logs" = "接続ログ";
 "network_configuration" = "ネットワーク設定";
 "device_ip" = "デバイス IP";

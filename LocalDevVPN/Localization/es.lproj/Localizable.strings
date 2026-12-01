@@ -56,6 +56,10 @@
 
 "connection_settings" = "Configuración de Conexión";
 "auto_connect_on_launch" = "Conectar automáticamente al iniciar";
+"auto_connect_on_demand" = "Conectar bajo demanda (Wi-Fi)";
+"auto_connect_on_demand_desc" = "Al activarlo, iOS puede iniciar esta VPN cuando haya actividad de red por Wi-Fi. Se aplica a todo el sistema, no solo a SideStore.";
+"on_demand_save_failed" = "No se pudo guardar la conexión bajo demanda";
+"on_demand_save_failed_message" = "iOS no guardó la configuración de la VPN:";
 "connection_logs" = "Registros de Conexión";
 "network_configuration" = "Configuración de Red";
 "device_ip" = "IP del Dispositivo";
